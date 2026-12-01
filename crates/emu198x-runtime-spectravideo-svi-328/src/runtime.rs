@@ -1,7 +1,7 @@
 //! Runtime wrapper for the Spectravideo SVI-328.
 
 use crate::machine::SviMachine as Svi328;
-use common_spectravideo_svi_328::CassetteMedia;
+use emu198x_common_spectravideo_svi_328::CassetteMedia;
 use emu198x_shell::{
     AudioPacket, CapabilitySet, ControlCommand, FirmwareSet, FramePacket, HostIo, MachineCore,
     MachineError, MachineProfile, MachineTime, MediaKind, MediaSet, PixelFormat, ResetKind,

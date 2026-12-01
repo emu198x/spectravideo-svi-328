@@ -1,7 +1,7 @@
 //! SVI-328 PSG audio reaches the host-facing runtime packet (#254).
 
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{AudioCapture, HostIo, MachineCore, MachineTime, NullFrameSink, NullTraceSink};
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 #[test]
 fn a_psg_tone_reaches_the_host_audio_sink() {

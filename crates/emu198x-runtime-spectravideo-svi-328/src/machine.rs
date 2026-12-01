@@ -1,10 +1,12 @@
 //! Family-owned dispatch for the two statically wired SVI-328 boards.
 use crate::profiles::Model;
-use common_spectravideo_svi_328::CassetteMedia;
-use common_spectravideo_svi_328::{AyWriteRecord, IoEvent, SviRegion, SviState, Tms9918, Z80};
+use emu198x_common_spectravideo_svi_328::CassetteMedia;
+use emu198x_common_spectravideo_svi_328::{
+    AyWriteRecord, IoEvent, SviRegion, SviState, Tms9918, Z80,
+};
+use emu198x_machine_spectravideo_svi_328_ntsc::Svi328 as Ntsc;
+use emu198x_machine_spectravideo_svi_328_pal::Svi328 as Pal;
 use emu198x_zilog_z80::Z80Stepper;
-use machine_spectravideo_svi_328_ntsc::Svi328 as Ntsc;
-use machine_spectravideo_svi_328_pal::Svi328 as Pal;
 use serde::{Deserialize, Serialize};
 /// Concrete boards served by the family runtime.
 pub enum SviMachine {

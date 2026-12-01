@@ -1,9 +1,9 @@
 //! Concrete board boundaries must reject a state from the other physical board.
-use common_spectravideo_svi_328::SviState;
+use emu198x_common_spectravideo_svi_328::SviState;
+use emu198x_machine_spectravideo_svi_328_ntsc::Svi328 as Ntsc;
+use emu198x_machine_spectravideo_svi_328_pal::Svi328 as Pal;
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::MachineCore;
-use machine_spectravideo_svi_328_ntsc::Svi328 as Ntsc;
-use machine_spectravideo_svi_328_pal::Svi328 as Pal;
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 type LegacyEnvelope = (u16, u64, String, Option<SviState>);
 

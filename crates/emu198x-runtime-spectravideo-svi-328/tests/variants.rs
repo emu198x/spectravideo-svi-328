@@ -1,8 +1,8 @@
 //! Switching changes the installed television profile and ejects media atomically.
+use emu198x_runtime_spectravideo_svi_328::{BIOS_FIRMWARE_ID, Model, Svi328Runtime};
 use emu198x_shell::{
     FamilyRuntime, FirmwareImage, FirmwareSet, HeadlessSession, MachineCore, ResetKind,
 };
-use runtime_spectravideo_svi_328::{BIOS_FIRMWARE_ID, Model, Svi328Runtime};
 
 #[test]
 fn every_region_installs_its_framebuffer_and_budget_and_ejects_cartridges() {

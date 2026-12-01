@@ -1,4 +1,4 @@
-use machine_spectravideo_svi_328_pal::Svi328;
+use emu198x_machine_spectravideo_svi_328_pal::Svi328;
 #[test]
 fn fresh_board_completes_its_native_raster() {
     let mut rom = vec![0; 0x8000];

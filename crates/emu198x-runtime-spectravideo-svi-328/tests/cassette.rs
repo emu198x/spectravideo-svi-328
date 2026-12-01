@@ -1,6 +1,6 @@
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{MachineCore, MachineError, MediaImage, MediaKind, MediaSet};
 use format198x_spectravideo_svi_cas::{BLOCK_MARKER, CasImage, encode};
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 fn test_cas() -> Vec<u8> {
     encode(&CasImage::new(vec![vec![0x42, 0x43]]).expect("image")).expect("encode")

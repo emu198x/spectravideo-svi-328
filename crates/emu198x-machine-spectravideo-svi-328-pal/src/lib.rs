@@ -1,6 +1,6 @@
 //! SVI-328 PAL board; shared wiring is statically bound here.
-use common_spectravideo_svi_328::{Board, SviCore, SviRegion, VdpRegion};
-pub use common_spectravideo_svi_328::{IoEvent, NUM_KEY_ROWS};
+use emu198x_common_spectravideo_svi_328::{Board, SviCore, SviRegion, VdpRegion};
+pub use emu198x_common_spectravideo_svi_328::{IoEvent, NUM_KEY_ROWS};
 /// Fixed PAL board wiring.
 pub struct PalBoard;
 impl Board for PalBoard {

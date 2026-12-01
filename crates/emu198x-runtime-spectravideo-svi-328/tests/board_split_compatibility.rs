@@ -1,9 +1,9 @@
 //! Frozen pre-split v7 states and observations from 94564bea3.
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{
     AudioPacket, AudioSink, FramePacket, FrameSink, HostIo, MachineCore, MachineError,
     NullTraceSink, StopReason,
 };
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use std::path::PathBuf;
 #[derive(Default)]
 struct Audio(Vec<u8>);

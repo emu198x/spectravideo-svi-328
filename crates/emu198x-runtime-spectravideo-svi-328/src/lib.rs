@@ -7,7 +7,7 @@ mod queries;
 mod runtime;
 mod snapshot;
 
-pub use common_spectravideo_svi_328::SviRegion;
+pub use emu198x_common_spectravideo_svi_328::SviRegion;
 pub use machine::SviMachine;
 pub use profiles::{BIOS_FIRMWARE_ID, Model, profile_for, profiles};
 pub use queries::Svi328SessionQueryProvider;

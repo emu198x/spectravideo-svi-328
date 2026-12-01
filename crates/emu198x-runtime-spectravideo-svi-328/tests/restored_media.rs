@@ -1,7 +1,7 @@
 //! A restored live machine owns the immutable media used by subsequent resets.
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{HostIo, MachineCore, NullAudioSink, NullFrameSink, NullTraceSink, ResetKind};
 use format198x_spectravideo_svi_cas::{CasImage, encode};
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 fn firmware(marker: u8) -> Vec<u8> {
     let mut rom = vec![marker; 32768];

@@ -1,8 +1,10 @@
 [package]
-name = "common-spectravideo-svi-328"
+name = "emu198x-common-spectravideo-svi-328"
 description = "Shared SVI-328 wiring bound to a concrete board at compile time"
-version.workspace = true
-publish = false
+# Published, and versioned on its own, since 2026-12-01, when its family
+# moved to its own repository
+# (knowledge/decisions/workspace-shape.md, § Amendment 2026-11-02).
+version = "0.48.8"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

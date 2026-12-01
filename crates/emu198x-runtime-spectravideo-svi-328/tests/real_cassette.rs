@@ -11,15 +11,15 @@
 //! Run with:
 //! ```text
 //! EMU198X_SVI_328_CAS=/path/to/title.zip cargo test --release \
-//!   -p runtime-spectravideo-svi-328 --test real_cassette -- --ignored --nocapture
+//!   -p emu198x-runtime-spectravideo-svi-328 --test real_cassette -- --ignored --nocapture
 //! ```
 
 use std::path::PathBuf;
 
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{
     HeadlessSession, InputEvent, MediaImage, MediaKind, MediaSet, read_media_asset,
 };
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 fn required_path(variable: &str) -> PathBuf {
     std::env::var(variable).map_or_else(

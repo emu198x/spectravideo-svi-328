@@ -7,7 +7,7 @@
 //!
 //! Run with:
 //! ```text
-//! cargo test --release -p machine-spectravideo-svi-328-ntsc \
+//! cargo test --release -p emu198x-machine-spectravideo-svi-328-ntsc \
 //!     --test bios_boot -- --ignored --nocapture
 //! ```
 //!
@@ -19,7 +19,7 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use machine_spectravideo_svi_328_ntsc::Svi328;
+use emu198x_machine_spectravideo_svi_328_ntsc::Svi328;
 
 fn bios_path() -> Option<PathBuf> {
     if let Ok(p) = env::var("EMU198X_SVI_328_BIOS") {

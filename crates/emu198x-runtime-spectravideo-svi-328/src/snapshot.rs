@@ -83,8 +83,12 @@ pub(crate) fn decode(runtime: &mut Svi328Runtime, bytes: &[u8]) -> Result<(), Ma
     if snapshot.machine.as_ref().is_some_and(|m| {
         m.region()
             != match runtime.model() {
-                crate::profiles::Model::Svi328Ntsc => common_spectravideo_svi_328::SviRegion::Ntsc,
-                crate::profiles::Model::Svi328Pal => common_spectravideo_svi_328::SviRegion::Pal,
+                crate::profiles::Model::Svi328Ntsc => {
+                    emu198x_common_spectravideo_svi_328::SviRegion::Ntsc
+                }
+                crate::profiles::Model::Svi328Pal => {
+                    emu198x_common_spectravideo_svi_328::SviRegion::Pal
+                }
             }
     }) {
         return Err(MachineError::InvalidSnapshot {

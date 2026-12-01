@@ -2,8 +2,8 @@
 
 use std::{env, fs, path::PathBuf};
 
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{HeadlessScript, HeadlessSession};
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 #[test]
 #[ignore = "FIXTURE: needs the 32 KB SVI-328 BIOS/BASIC — run with --ignored"]

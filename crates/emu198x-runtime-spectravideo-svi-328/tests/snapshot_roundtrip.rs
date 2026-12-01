@@ -6,10 +6,10 @@
 //! the shared `MachineCore` surface, so it needs no firmware and runs on every
 //! push.
 
+use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{
     HostIo, MachineCore, MachineTime, NullAudioSink, NullFrameSink, NullTraceSink,
 };
-use runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 
 const MODEL: Model = Model::Svi328Ntsc;
 const WARMUP: u64 = 50_000;
