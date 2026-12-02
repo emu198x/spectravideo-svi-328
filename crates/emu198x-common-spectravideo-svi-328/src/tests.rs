@@ -322,3 +322,102 @@ fn psg_tone_reaches_the_audio_buffer() {
         "an enabled tone should produce a varying waveform"
     );
 }
+
+#[test]
+#[ignore = "FIXTURE: needs the stock 32 KB SVI-328 BASIC ROM"]
+fn stock_rom_csave_drives_motor_and_write_line() {
+    let bios = std::env::var_os("EMU198X_SVI_328_BIOS").expect("set EMU198X_SVI_328_BIOS");
+    let bios = std::fs::read(bios).expect("read the stock BASIC ROM");
+    assert_eq!(bios.len(), 0x8000);
+    let mut machine = SviCore::<TestNtsc>::new(bios);
+    for _ in 0..120 {
+        machine.run_frame();
+    }
+
+    // Keyboard matrix positions also used by the runtime's host key mapping.
+    for key in b"10 PRINT 42\nCSAVE \"TRACE\"" {
+        let (row, bit) = match key {
+            b'0'..=b'7' => (0, key - b'0'),
+            b'A'..=b'G' => (2, key - b'A' + 1),
+            b'H'..=b'O' => (3, key - b'H'),
+            b'P'..=b'W' => (4, key - b'P'),
+            b'"' => (1, 3),
+            b' ' => (8, 0),
+            b'\n' => (6, 6),
+            _ => unreachable!("unsupported fixture key"),
+        };
+        if *key == b'"' {
+            machine.press_key(6, 0);
+            machine.run_frame();
+        }
+        machine.press_key(row, bit);
+        for _ in 0..3 {
+            machine.run_frame();
+        }
+        machine.release_key(row, bit);
+        machine.release_key(6, 0);
+        for _ in 0..8 {
+            machine.run_frame();
+        }
+    }
+
+    // The ROM waits for the active-low ready input before writing.
+    machine.insert_cassette(&[vec![0xA5]]);
+
+    // Service/Technical Manual, 8255 Port C table. PC4 is active-low
+    // motor control and PC5 carries the cassette write data.
+    const MOTOR_OFF: u8 = 1 << 4;
+    const WRITE: u8 = 1 << 5;
+    let cassette_pins =
+        |machine: &SviCore<TestNtsc>| machine.state.ppi.port_c() & (MOTOR_OFF | WRITE);
+    let mut pins = cassette_pins(&machine);
+    machine.press_key(6, 6);
+    let start = machine.cpu_tstates();
+    let mut transitions = Vec::new();
+    while machine.cpu_tstates() - start < 30_000_000 {
+        machine.tick_tstate();
+        let elapsed = machine.cpu_tstates() - start;
+        if elapsed == 180_000 {
+            machine.release_key(6, 6);
+        }
+        let current = cassette_pins(&machine);
+        if current & MOTOR_OFF != 0 && !transitions.is_empty() {
+            break;
+        }
+        if current & MOTOR_OFF == 0 && (current ^ pins) & WRITE != 0 {
+            transitions.push(elapsed);
+        }
+        pins = current;
+    }
+    assert!(
+        transitions.len() > 1_000,
+        "CSAVE must produce a sustained pulse train, saw {} edges",
+        transitions.len()
+    );
+    assert_ne!(
+        cassette_pins(&machine) & MOTOR_OFF,
+        0,
+        "the ROM stops the motor after CSAVE"
+    );
+
+    // Start at the first full short wave. Each wave takes two edges;
+    // allow instruction overhead between waves.
+    let leader = &transitions[1..130];
+    for wave_pair in leader.windows(5).step_by(4) {
+        let short = wave_pair[2] - wave_pair[0];
+        let long = wave_pair[4] - wave_pair[2];
+        assert!(
+            (2_500..=3_100).contains(&long),
+            "long wave: {long} T-states"
+        );
+        assert!(
+            (1_200..=1_600).contains(&short),
+            "short wave: {short} T-states"
+        );
+    }
+    eprintln!(
+        "CSAVE produced {} write edges, motor stopped after {} T-states",
+        transitions.len(),
+        machine.cpu_tstates() - start,
+    );
+}
