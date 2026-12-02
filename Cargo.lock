@@ -196,7 +196,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "emu198x-common-spectravideo-svi-328"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-gi-ay-3-8912",
  "emu198x-intel-8255",
@@ -237,7 +237,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-spectravideo-svi-328-ntsc"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
  "emu198x-zilog-z80",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-machine-spectravideo-svi-328-pal"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
  "emu198x-zilog-z80",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "emu198x-runtime-spectravideo-svi-328"
-version = "0.48.8"
+version = "0.48.9"
 dependencies = [
  "emu198x-common-spectravideo-svi-328",
  "emu198x-machine-spectravideo-svi-328-ntsc",
