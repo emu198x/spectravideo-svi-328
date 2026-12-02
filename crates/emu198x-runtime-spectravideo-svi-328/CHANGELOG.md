@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.48.9](https://github.com/emu198x/spectravideo-svi-328/compare/emu198x-runtime-spectravideo-svi-328-v0.48.8...emu198x-runtime-spectravideo-svi-328-v0.48.9) - 2026-12-02
+
+### Added
+
+- *(svi)* record and export BASIC cassette saves
+
 ### Changed
 
 - First release under the `emu198x-runtime-spectravideo-svi-328` name. Until now the crate was
