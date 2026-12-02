@@ -1,9 +1,9 @@
 //! Family-owned dispatch for the two statically wired SVI-328 boards.
 use crate::profiles::Model;
-use emu198x_common_spectravideo_svi_328::CassetteMedia;
 use emu198x_common_spectravideo_svi_328::{
     AyWriteRecord, IoEvent, SviRegion, SviState, Tms9918, Z80,
 };
+use emu198x_common_spectravideo_svi_328::{CassetteMedia, CassetteRecording};
 use emu198x_machine_spectravideo_svi_328_ntsc::Svi328 as Ntsc;
 use emu198x_machine_spectravideo_svi_328_pal::Svi328 as Pal;
 use emu198x_zilog_z80::Z80Stepper;
@@ -33,6 +33,16 @@ impl SviMachine {
     }
     pub fn insert_cassette_media(&mut self, media: &CassetteMedia) {
         dispatch!(self,m=>m.insert_cassette_media(media));
+    }
+
+    pub(crate) fn cassette_recording(&self) -> &CassetteRecording {
+        dispatch!(self,m=>m.cassette_recording())
+    }
+    pub(crate) fn set_cassette_recording(&mut self, recording: CassetteRecording) {
+        dispatch!(self,m=>m.set_cassette_recording(recording));
+    }
+    pub(crate) fn take_completed_recording(&mut self) -> CassetteRecording {
+        dispatch!(self,m=>m.take_completed_recording())
     }
 
     pub(crate) fn new(model: Model, rom: Vec<u8>) -> Self {

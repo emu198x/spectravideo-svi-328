@@ -18,7 +18,7 @@ use std::path::PathBuf;
 
 use emu198x_runtime_spectravideo_svi_328::{Model, Svi328Runtime};
 use emu198x_shell::{
-    HeadlessSession, InputEvent, MediaImage, MediaKind, MediaSet, read_media_asset,
+    HeadlessSession, InputEvent, MediaImage, MediaKind, MediaSet, ResetKind, read_media_asset,
 };
 
 fn required_path(variable: &str) -> PathBuf {
@@ -46,10 +46,26 @@ fn type_command(session: &mut HeadlessSession<Svi328Runtime>, command: &str) {
         let name = match character {
             '\n' => "return".to_owned(),
             ' ' => "space".to_owned(),
-            character if character.is_ascii_alphabetic() => character.to_string(),
+            '"' => "quote".to_owned(),
+            character if character.is_ascii_alphanumeric() || character == ',' => {
+                character.to_string()
+            }
             _ => panic!("unsupported test character {character:?}"),
         };
+        if character == '"' {
+            session.queue_input(InputEvent::Key {
+                name: "shift".into(),
+                pressed: true,
+            });
+        }
         press_key(session, &name);
+        if character == '"' {
+            session.queue_input(InputEvent::Key {
+                name: "shift".into(),
+                pressed: false,
+            });
+            session.run_frames(1).expect("release shift");
+        }
     }
 }
 
@@ -147,5 +163,129 @@ fn firmware_loads_and_runs_a_real_tosec_cassette() {
         registers[0] & 0x02,
         0x02,
         "Mini Golf should switch the TMS9918 out of the BIOS text mode"
+    );
+}
+
+#[test]
+#[ignore = "FIXTURE: needs the stock SVI-328 BASIC ROM"]
+fn firmware_reloads_exported_csave_after_a_mid_recording_restore() {
+    for model in Model::ALL {
+        replay_csave(model);
+    }
+}
+
+fn replay_csave(model: Model) {
+    use format198x_spectravideo_svi_cas::{CasImage, decode, encode};
+    use std::fs;
+
+    let bios = fs::read(required_path("EMU198X_SVI_328_BIOS")).expect("stock BASIC ROM");
+    // Own a private directory so failed assertions also clean up the exports.
+    struct TestFiles(PathBuf);
+    impl Drop for TestFiles {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let directory =
+        std::env::temp_dir().join(format!("svi328-csave-{model:?}-{}", std::process::id()));
+    fs::create_dir(&directory).expect("create private export directory");
+    let files = TestFiles(directory);
+    let source_path = files.0.join("source.cas");
+    let direct_path = files.0.join("direct.cas");
+    let resumed_path = files.0.join("resumed.cas");
+    let source =
+        encode(&CasImage::new(vec![vec![0xA5]]).expect("source block")).expect("source CAS");
+    fs::write(&source_path, &source).expect("write source tape");
+
+    let boot = || {
+        let runtime = Svi328Runtime::new(model, bios.clone()).expect("boot runtime");
+        let mut session = HeadlessSession::new(runtime, 1);
+        session.run_frames(120).expect("boot to BASIC");
+        session
+    };
+    let mount = |session: &mut HeadlessSession<Svi328Runtime>, path: &std::path::Path| {
+        let asset = read_media_asset(path, MediaKind::Tape).expect("open CAS");
+        let mut media = MediaSet::new();
+        media.push(MediaImage::new("tape-1", MediaKind::Tape, &asset.bytes));
+        session.load_media(&media).expect("mount CAS");
+    };
+
+    let mut original = boot();
+    mount(&mut original, &source_path);
+    type_command(&mut original, "10 POKE 49152,42\nCSAVE \"TRACE\"\n");
+    // Break after the leader and sync, at the stock v1.1 ROM's first
+    // payload-byte entry. Resuming without the captured prefix would lose
+    // the leader, even though the guest is still inside CSAVE.
+    let board = original.machine_mut().machine_mut().expect("live recorder");
+    let deadline = board.cpu_tstates() + 9_000_000;
+    while board.cpu().regs.pc != 0x20e3 && board.cpu_tstates() < deadline {
+        board.step_instruction();
+    }
+    assert_eq!(
+        board.cpu().regs.pc,
+        0x20e3,
+        "CSAVE reaches the header payload"
+    );
+    assert!(
+        original
+            .export_media("tape-1", "cas", &direct_path)
+            .is_err()
+    );
+    assert!(!direct_path.exists());
+    let snapshot = original.snapshot_bytes().expect("snapshot mid-recording");
+    original.run_frames(350).expect("complete the recording");
+    original
+        .export_media("tape-1", "cas", &direct_path)
+        .expect("export direct CSAVE");
+    let direct = fs::read(&direct_path).expect("read host export");
+    let image = decode(&direct).expect("decode exported CAS");
+    assert_eq!(image.blocks().len(), 2);
+    assert_eq!(&image.blocks()[0][..10], &[0xd3; 10]);
+    assert_eq!(&image.blocks()[0][10..16], b"trace ");
+
+    let mut resumed = boot();
+    resumed
+        .restore_snapshot(&snapshot)
+        .expect("restore mid-recording");
+    resumed
+        .run_frames(350)
+        .expect("complete restored recording");
+    resumed
+        .reset(ResetKind::Soft)
+        .expect("reset after recording");
+    resumed
+        .export_media("tape-1", "cas", &resumed_path)
+        .expect("export resumed CSAVE");
+    assert_eq!(
+        fs::read(&resumed_path).expect("read resumed export"),
+        direct
+    );
+    assert!(resumed.export_media("tape-1", "cas", &source_path).is_err());
+    assert_eq!(fs::read(&source_path).expect("read mounted source"), source);
+
+    let mut loader = boot();
+    // BASIC can leave the motor line active at the prompt. Mount just
+    // before issuing the command so the leader is still ahead of the head.
+    type_command(&mut loader, "CLOAD");
+    mount(&mut loader, &resumed_path);
+    press_key(&mut loader, "return");
+    loader.run_frames(500).expect("load both blocks");
+    assert_ne!(
+        loader
+            .machine()
+            .machine()
+            .expect("live loader")
+            .peek(0xc000),
+        42
+    );
+    type_command(&mut loader, "RUN\n");
+    loader.run_frames(30).expect("run the saved program");
+    assert_eq!(
+        loader
+            .machine()
+            .machine()
+            .expect("live loader")
+            .peek(0xc000),
+        42
     );
 }

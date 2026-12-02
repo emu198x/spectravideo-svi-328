@@ -64,6 +64,8 @@
 //! ticks every other T-state for the CPU ÷ 2 = 1.789 MHz AY clock.
 
 mod cassette;
+mod recording;
+pub use recording::CassetteRecording;
 
 use cassette::Cassette;
 pub use cassette::CassetteMedia;
@@ -174,6 +176,7 @@ pub trait Board {
 /// Shared wiring engine, statically bound to one board.
 pub struct SviCore<B: Board> {
     state: SviState,
+    recording: CassetteRecording,
     board: std::marker::PhantomData<B>,
 }
 impl SviState {
@@ -193,6 +196,7 @@ impl<B: Board> SviCore<B> {
         }
         Ok(Self {
             state,
+            recording: CassetteRecording::default(),
             board: std::marker::PhantomData,
         })
     }
@@ -240,6 +244,7 @@ impl<B: Board> SviCore<B> {
         };
         Self {
             state,
+            recording: CassetteRecording::default(),
             board: std::marker::PhantomData,
         }
     }
@@ -264,7 +269,23 @@ impl<B: Board> SviCore<B> {
 
     /// Put recovered tape media in a rewound, stopped deck.
     pub fn insert_cassette_media(&mut self, media: &CassetteMedia) {
+        self.recording.cancel_capture();
         self.state.cassette.insert_media(media);
+    }
+
+    /// Borrow the live recorder for the family snapshot and CAS export.
+    pub fn cassette_recording(&self) -> &CassetteRecording {
+        &self.recording
+    }
+
+    /// Replace the recorder when restoring a snapshot or rebuilding the board.
+    pub fn set_cassette_recording(&mut self, recording: CassetteRecording) {
+        self.recording = recording;
+    }
+
+    /// Take only the latest completed recording across a soft reset.
+    pub fn take_completed_recording(&mut self) -> CassetteRecording {
+        self.recording.take_completed()
     }
 
     /// Insert a cartridge ROM. PSG R15 controls whether it is visible;
@@ -275,6 +296,7 @@ impl<B: Board> SviCore<B> {
 
     /// Insert decoded CAS payload blocks and leave the transport stopped.
     pub fn insert_cassette(&mut self, blocks: &[Vec<u8>]) {
+        self.recording.cancel_capture();
         self.state.cassette.insert(blocks);
     }
 
@@ -483,14 +505,18 @@ impl<B: Board> SviCore<B> {
             0x94 => self.state.ppi.write(0, value),
             0x95 => self.state.ppi.write(1, value),
             0x96 | 0x97 => {
+                let before = self.state.ppi.port_c();
                 self.state.ppi.write(port as u8 - 0x94, value);
-                // PC4 is active-low motor control; PC5 is cassette output and
-                // PC6 speaker enable, both intentionally read-only for now.
-                // Read the line, not the written byte: a mode word or a
-                // bit set/reset on $97 moves it too.
-                self.state
-                    .cassette
-                    .set_motor(self.state.ppi.port_c() & 0x10 == 0);
+                // The 8255 control port can change PC4 and PC5 as well as
+                // direct writes to port C. Read the actual held output.
+                let after = self.state.ppi.port_c();
+                let motor_on = after & 0x10 == 0;
+                self.state.cassette.set_motor(motor_on);
+                if !motor_on {
+                    self.recording.motor_off();
+                } else if (before ^ after) & 0x20 != 0 && self.state.cassette.is_present() {
+                    self.recording.edge(self.state.cpu_tstates);
+                }
             }
             _ => {}
         }

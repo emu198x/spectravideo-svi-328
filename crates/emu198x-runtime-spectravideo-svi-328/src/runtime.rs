@@ -382,8 +382,16 @@ impl MachineCore for Svi328Runtime {
     fn time(&self) -> MachineTime {
         self.time
     }
-    fn reset(&mut self, _kind: ResetKind) {
+    fn reset(&mut self, kind: ResetKind) {
+        let completed = if kind == ResetKind::Soft {
+            self.machine_mut().map(Svi328::take_completed_recording)
+        } else {
+            None
+        };
         self.rebuild_machine();
+        if let (Some(machine), Some(recording)) = (self.machine_mut(), completed) {
+            machine.set_cassette_recording(recording);
+        }
         self.time = MachineTime::default();
     }
     fn load_media(&mut self, media: &MediaSet<'_>) -> Result<(), MachineError> {
@@ -412,6 +420,42 @@ impl MachineCore for Svi328Runtime {
         }
         Ok(())
     }
+    fn export_media(&self, slot: &str, format: &str) -> Result<Vec<u8>, MachineError> {
+        if slot != "tape-1" {
+            return Err(MachineError::UnknownMediaSlot {
+                slot: slot.to_owned(),
+            });
+        }
+        if format != "cas" {
+            return Err(MachineError::InvalidRequest {
+                reason: format!("SVI-328 cassette export requires cas, got {format}"),
+            });
+        }
+        let blocks = self
+            .machine()
+            .and_then(|machine| machine.cassette_recording().completed_blocks())
+            .ok_or_else(|| MachineError::InvalidRequest {
+                reason: "no complete SVI-328 cassette recording is available".to_owned(),
+            })?;
+        let invalid_media = |reason| MachineError::InvalidMedia {
+            slot: slot.to_owned(),
+            reason,
+        };
+        if blocks.iter().any(|block| {
+            block
+                .windows(format198x_spectravideo_svi_cas::BLOCK_MARKER.len())
+                .any(|window| window == format198x_spectravideo_svi_cas::BLOCK_MARKER)
+        }) {
+            return Err(invalid_media(
+                "recorded data contains a reserved CAS block marker".to_owned(),
+            ));
+        }
+        let image = format198x_spectravideo_svi_cas::CasImage::new(blocks.to_vec())
+            .map_err(|error| invalid_media(error.to_string()))?;
+        format198x_spectravideo_svi_cas::encode(&image)
+            .map_err(|error| invalid_media(error.to_string()))
+    }
+
     fn run_frame(&mut self, host: &mut HostIo<'_>) -> Result<RunResult, MachineError> {
         self.run_window(MachineTime::new(u64::MAX), true, host)
     }

@@ -35,6 +35,12 @@ fn identical(actual: &[u8], expected: &[u8], what: &str) {
     let first = actual.iter().zip(expected).position(|(a, b)| a != b);
     assert!(first.is_none(), "{what} differs at {first:?}");
 }
+fn same_machine_envelope(actual: &[u8], legacy: &[u8], what: &str) {
+    assert_eq!(legacy[0], 7);
+    assert_eq!(actual[0], 8);
+    assert!(actual.len() > legacy.len(), "v8 appends the recorder");
+    identical(&actual[1..legacy.len()], &legacy[1..], what);
+}
 #[test]
 fn pre_split_v7_states_replay_identical_cpu_video_audio_and_inputs() {
     for model in Model::ALL {
@@ -42,8 +48,8 @@ fn pre_split_v7_states_replay_identical_cpu_video_audio_and_inputs() {
         let initial = fixture(id, "state");
         let mut runtime = Svi328Runtime::blank(model);
         runtime.restore(&initial).expect("v7 restore");
-        identical(
-            &runtime.snapshot().expect("v7 encode"),
+        same_machine_envelope(
+            &runtime.snapshot().expect("v8 encode"),
             &initial,
             "initial state",
         );
@@ -103,7 +109,7 @@ fn pre_split_v7_states_replay_identical_cpu_video_audio_and_inputs() {
         );
         identical(&pixels, &fixture(id, "pixels"), "video");
         identical(&audio.0, &fixture(id, "audio"), "audio");
-        identical(
+        same_machine_envelope(
             &runtime.snapshot().expect("continued state"),
             &fixture(id, "after.state"),
             "continued state",

@@ -7,27 +7,19 @@
 //! envelope for decode.
 
 use crate::machine::SviMachine as Svi328;
+use emu198x_common_spectravideo_svi_328::CassetteRecording;
 use emu198x_shell::{MachineCore, MachineError, MachineTime};
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::Svi328Runtime;
 
-/// Bumped to 6 when the TMS9918 began holding a CPU access until its VRAM
-/// access window. The live chip now carries that pending access, so an older
-/// payload decodes the fields after it at the wrong offsets.
-///
-/// Bumped to 5 when the cassette media path arrived, and before that to 4
-/// when the VDP framebuffer became region-sized. A snapshot
-/// carries the live chip, framebuffer included, so a version-3 PAL snapshot
-/// holds a 240-line buffer that a version-4 PAL machine would never allocate.
-/// Restoring it would resume into a geometry the machine disagrees with, and
-/// silently — so the version check rejects it instead.
-/// Bumped to 7 when the 8255 began modelling its port directions and input lines, which changes its serialised fields.
-const SNAPSHOT_VERSION: u16 = 7;
+/// Version 8 appends the recorder to the version-7 machine envelope.
+const SNAPSHOT_VERSION: u16 = 8;
+const LEGACY_SNAPSHOT_VERSION: u16 = 7;
 
 /// Borrowing envelope used during encode — avoids cloning the live machine.
 #[derive(Serialize)]
-struct SviRuntimeSnapshotRefV3<'a> {
+struct SviRuntimeSnapshotRef<'a> {
     version: u16,
     time: u64,
     model_id: &'a str,
@@ -36,7 +28,7 @@ struct SviRuntimeSnapshotRefV3<'a> {
 
 /// Owning envelope used during decode.
 #[derive(Deserialize)]
-struct SviRuntimeSnapshotV3 {
+struct SviRuntimeSnapshot {
     version: u16,
     time: u64,
     model_id: String,
@@ -44,13 +36,14 @@ struct SviRuntimeSnapshotV3 {
 }
 
 pub(crate) fn encode(runtime: &Svi328Runtime) -> Result<Vec<u8>, MachineError> {
-    let snapshot = SviRuntimeSnapshotRefV3 {
+    let snapshot = SviRuntimeSnapshotRef {
         version: SNAPSHOT_VERSION,
         time: runtime.time().get(),
         model_id: runtime.model().model_id(),
         machine: runtime.machine(),
     };
-    postcard::to_allocvec(&snapshot).map_err(|reason| MachineError::InvalidSnapshot {
+    let recording = runtime.machine().map(Svi328::cassette_recording);
+    postcard::to_allocvec(&(snapshot, recording)).map_err(|reason| MachineError::InvalidSnapshot {
         reason: format!("encode failed: {reason}"),
     })
 }
@@ -61,16 +54,34 @@ pub(crate) fn decode(runtime: &mut Svi328Runtime, bytes: &[u8]) -> Result<(), Ma
             reason: format!("decode failed: {reason}"),
         }
     })?;
-    if version != SNAPSHOT_VERSION {
+    if !matches!(version, SNAPSHOT_VERSION | LEGACY_SNAPSHOT_VERSION) {
         return Err(MachineError::InvalidSnapshot {
-            reason: format!("unsupported snapshot version {version}; expected {SNAPSHOT_VERSION}"),
+            reason: format!("unsupported snapshot version {version}; expected 7 or 8"),
         });
     }
-    let snapshot: SviRuntimeSnapshotV3 =
-        postcard::from_bytes(bytes).map_err(|reason| MachineError::InvalidSnapshot {
-            reason: format!("decode failed: {reason}"),
-        })?;
-    debug_assert_eq!(snapshot.version, SNAPSHOT_VERSION);
+    let decode_error = |reason| MachineError::InvalidSnapshot {
+        reason: format!("decode failed: {reason}"),
+    };
+    let (snapshot, tail) =
+        postcard::take_from_bytes::<SviRuntimeSnapshot>(bytes).map_err(decode_error)?;
+    let (recording, tail) = if version == SNAPSHOT_VERSION {
+        let (recording, tail) =
+            postcard::take_from_bytes::<Option<CassetteRecording>>(tail).map_err(decode_error)?;
+        if recording.is_some() != snapshot.machine.is_some() {
+            return Err(MachineError::InvalidSnapshot {
+                reason: "snapshot recorder does not match the machine's presence".into(),
+            });
+        }
+        (recording, tail)
+    } else {
+        (None, tail)
+    };
+    if !tail.is_empty() {
+        return Err(MachineError::InvalidSnapshot {
+            reason: "trailing bytes in SVI-328 snapshot".into(),
+        });
+    }
+    debug_assert_eq!(snapshot.version, version);
     if snapshot.model_id != runtime.model().model_id() {
         return Err(MachineError::InvalidSnapshot {
             reason: format!(
@@ -99,6 +110,9 @@ pub(crate) fn decode(runtime: &mut Svi328Runtime, bytes: &[u8]) -> Result<(), Ma
     let mut machine = snapshot.machine;
     if let Some(machine) = &mut machine {
         machine.cpu_mut().rehydrate_walker_sequence();
+        if let Some(recording) = recording {
+            machine.set_cassette_recording(recording);
+        }
     }
     runtime.set_machine(machine);
     Ok(())
