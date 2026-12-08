@@ -209,18 +209,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-gi-ay-3-8910"
-version = "0.6.1"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f31e0881240bff8e895d8e4712ce6567f36fb0de65984b5e10d8dcaf922d4247"
+checksum = "4021ee6f30589f680d62437f20d5b8e35d18f5739a68575c9236117534c56e89"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-gi-ay-3-8912"
-version = "0.1.0"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "227e01a2eac9d3cba4ec82924900f4c1a23415ceac9ce377b2ad42c912270657"
+checksum = "1d110baac92d43b7c5c15f777caf10067a45d7ccb607bc5dabf99418fa81b111"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "serde",
@@ -228,9 +228,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-intel-8255"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f56d58395310537009928bc5d4ece5201ba7d6c648eb4039fe57db22025ddb52"
+checksum = "9321da17ac98d4be859d5faa9479c7f0641b5c5289ea2d4cd34a27c8ba2e226e"
 dependencies = [
  "serde",
 ]
@@ -269,9 +269,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-shell"
-version = "0.44.4"
+version = "0.44.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "341a2126892db1678c5731f3e9725455f0bc79913d92621929d026c892790dad"
+checksum = "f61da04ce633a655913ae6da15c811caca266880305ae5d4adc8eba568d0e09a"
 dependencies = [
  "cpal",
  "debug198x",
@@ -287,9 +287,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ti-tms9918"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1efcb631e636384ca6b766dd1c6e80cf43836ad72f525d1fb7bb8e47ee8c6610"
+checksum = "7d155af0261798c015b8fc55fb0c2b5f7de4f0fb4e9259dc7eeecbbcfa950374"
 dependencies = [
  "serde",
  "serde-big-array",
@@ -297,15 +297,15 @@ dependencies = [
 
 [[package]]
 name = "emu198x-z80-cadence"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce4a110c9f0d0335dc2e26b7b2350e077d1d691da4a5c0af3c808fa258846d87"
+checksum = "331015876d429c12d644a99fd9c58b5505619ab7e8d58d1e8dc1037ac0629ec4"
 
 [[package]]
 name = "emu198x-zilog-z80"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb7caf1f7f56be3bbbc5315162fda69cf0c30cd32701b75f3a607af612359b99"
+checksum = "476e0409015673dd241bb1f451f281546c743a9db723a8278a5a68f5cdadd565"
 dependencies = [
  "serde",
 ]
