@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.0](https://github.com/emu198x/spectravideo-svi-328/compare/emu198x-machine-spectravideo-svi-328-pal-v0.48.9...emu198x-machine-spectravideo-svi-328-pal-v0.49.0) - 2026-12-22
+
+### Added
+
+- [**breaking**] recognise ROMs by checksum and move to shell 0.45
+
 ### Changed
 
 - First release under the `emu198x-machine-spectravideo-svi-328-pal` name. Until now the crate was
