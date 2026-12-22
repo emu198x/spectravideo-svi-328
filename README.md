@@ -42,6 +42,9 @@ They model the SVI-328 as the source describes it. The source does not
 distinguish chip or board revisions, and I have not checked whether any
 revision behaves differently.
 
+The runtime recognises the ROMs in MAME's `svi328` set by checksum, so it finds
+them in the ROM directory as zips or loose files under any name.
+
 ## Using it
 
 ```rust
