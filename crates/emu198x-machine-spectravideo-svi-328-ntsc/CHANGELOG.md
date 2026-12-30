@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.1](https://github.com/emu198x/spectravideo-svi-328/compare/emu198x-machine-spectravideo-svi-328-ntsc-v0.49.0...emu198x-machine-spectravideo-svi-328-ntsc-v0.49.1) - 2026-12-30
+
+### Dependencies
+
+- updated the following local packages: emu198x-common-spectravideo-svi-328
+
 ## [0.49.0](https://github.com/emu198x/spectravideo-svi-328/compare/emu198x-machine-spectravideo-svi-328-ntsc-v0.48.9...emu198x-machine-spectravideo-svi-328-ntsc-v0.49.0) - 2026-12-22
 
 ### Added
