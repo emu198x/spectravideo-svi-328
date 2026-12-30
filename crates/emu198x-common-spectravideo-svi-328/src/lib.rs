@@ -306,10 +306,9 @@ impl<B: Board> SviCore<B> {
     pub fn run_native_frame(&mut self) -> (u64, bool) {
         let start = self.state.cpu_tstates;
         self.state.native_frame_ready = false;
-        while !self.state.native_frame_ready
-            && self.state.cpu_tstates - start < 2 * self.state.tstates_per_frame
-        {
-            self.tick_tstate();
+        let limit = start + 2 * self.state.tstates_per_frame;
+        while !self.state.native_frame_ready && self.state.cpu_tstates < limit {
+            self.run_ahead(limit - self.state.cpu_tstates);
         }
         if self.state.native_frame_ready {
             self.state.frame_count += 1;
@@ -323,7 +322,7 @@ impl<B: Board> SviCore<B> {
     pub fn run_frame(&mut self) -> u64 {
         let target = self.state.cpu_tstates + self.state.tstates_per_frame;
         while self.state.cpu_tstates < target {
-            self.tick_tstate();
+            self.run_ahead(target - self.state.cpu_tstates);
         }
         self.state.frame_count += 1;
         self.state.tstates_per_frame
@@ -338,8 +337,68 @@ impl<B: Board> SviCore<B> {
         self.advance_tstates(1);
     }
 
-    fn handle_bus(&mut self) {
-        match self.state.cpu.bus_request() {
+    /// Advance up to `limit` T-states, and at least one: the Z80 alone until
+    /// the VDP could interrupt it or finish a frame, or until it uses a port.
+    /// The chips then catch up with it. The result is the same as that many
+    /// [`Self::tick_tstate`]s.
+    fn run_ahead(&mut self, limit: u64) {
+        let quiet = self.quiet_tstates().min(limit);
+        if quiet == 0 || self.state.cadence_hc % 2 != 0 {
+            self.tick_tstate();
+            return;
+        }
+        // The interrupt cannot change before the chips catch up.
+        self.feed_interrupt_pins();
+        for half_cycle in 0..2 * quiet {
+            self.state.cpu.tick();
+            let request = self.state.cpu.bus_request();
+            if matches!(request, Some(BusOp::IoRead | BusOp::IoWrite)) {
+                self.catch_up(half_cycle);
+                self.handle_bus(request);
+                // The rest of this T-state, as the cadence has it.
+                self.tick_chips_halfcycle();
+                self.state.cadence_hc += 1;
+                if half_cycle % 2 == 0 {
+                    self.advance_halfcycles(1);
+                } else {
+                    self.tick_chips();
+                }
+                return;
+            }
+            self.handle_bus(request);
+        }
+        self.catch_up(2 * quiet);
+    }
+
+    /// How many T-states can pass before the one in which the VDP could
+    /// interrupt or finish a frame.
+    fn quiet_tstates(&self) -> u64 {
+        // The half-cycle that gives the VDP its last quiet dot, and one more.
+        let dots = u64::from(self.state.vdp.quiet_dots()) + 1;
+        let phase = dots * u64::from(VDP_DOT_PHASE_DENOMINATOR) - u64::from(self.state.vdp_phase);
+        (phase.div_ceil(u64::from(VDP_DOT_PHASE_NUMERATOR)) - 1) / 2
+    }
+
+    /// Bring the chips up to the Z80, `half_cycles` ahead of them.
+    fn catch_up(&mut self, half_cycles: u64) {
+        let phase =
+            u64::from(self.state.vdp_phase) + half_cycles * u64::from(VDP_DOT_PHASE_NUMERATOR);
+        self.state.vdp_phase = (phase % u64::from(VDP_DOT_PHASE_DENOMINATOR)) as u32;
+        self.state.native_frame_ready |= self
+            .state
+            .vdp
+            .run((phase / u64::from(VDP_DOT_PHASE_DENOMINATOR)) as u32);
+        let tstates = (half_cycles / 2) as u32;
+        let psg = u32::from(self.state.psg_phase) + tstates;
+        self.state.psg_phase = (psg % 2) as u8;
+        self.state.psg.run(psg / 2);
+        self.state.cassette.run(tstates);
+        self.state.cpu_tstates += u64::from(tstates);
+        self.state.cadence_hc += half_cycles;
+    }
+
+    fn handle_bus(&mut self, request: Option<BusOp>) {
+        match request {
             Some(BusOp::MemRead) => {
                 self.state.cpu.data_in = self.mem_read(self.state.cpu.addr);
             }
@@ -652,7 +711,8 @@ impl<B: Board> Z80Machine for SviCore<B> {
 
     fn tick_cpu_and_bus(&mut self) {
         self.state.cpu.tick();
-        self.handle_bus();
+        let request = self.state.cpu.bus_request();
+        self.handle_bus(request);
     }
 
     fn tick_chips_halfcycle(&mut self) {

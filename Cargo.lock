@@ -209,18 +209,18 @@ dependencies = [
 
 [[package]]
 name = "emu198x-gi-ay-3-8910"
-version = "0.6.3"
+version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4021ee6f30589f680d62437f20d5b8e35d18f5739a68575c9236117534c56e89"
+checksum = "791ce73081c15025171b5e25ee59f8c91b9669a5daef463a7cabd470316efe49"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "emu198x-gi-ay-3-8912"
-version = "0.1.2"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d110baac92d43b7c5c15f777caf10067a45d7ccb607bc5dabf99418fa81b111"
+checksum = "b1c73bfbcddd5fffa6c070c466e209e8b44df48dddd58ba467b182bb01239a1f"
 dependencies = [
  "emu198x-gi-ay-3-8910",
  "serde",
@@ -287,9 +287,9 @@ dependencies = [
 
 [[package]]
 name = "emu198x-ti-tms9918"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d155af0261798c015b8fc55fb0c2b5f7de4f0fb4e9259dc7eeecbbcfa950374"
+checksum = "471f1ab26b5df920ada16e4e3b6a9dc9e8346fb68760923d968094925f0ec344"
 dependencies = [
  "serde",
  "serde-big-array",

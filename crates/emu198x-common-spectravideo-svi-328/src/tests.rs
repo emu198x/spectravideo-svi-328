@@ -421,3 +421,178 @@ fn stock_rom_csave_drives_motor_and_write_line() {
         machine.cpu_tstates() - start,
     );
 }
+
+/// Run two machines through the same random program: one with
+/// [`SviCore::run_ahead`], one stepping every chip.
+#[test]
+fn running_ahead_matches_stepping_every_chip() {
+    let (mut frames, mut interrupts, mut heard) = (0, 0, 0);
+    let mut edges = 0;
+    for seed in 1..=12_u64 {
+        let mut state = 0x5EED_3713 * seed;
+        let mut rng = move |n: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 20) % n
+        };
+        let (f, i, h) = if seed % 2 == 0 {
+            race::<TestNtsc>(seed, &mut rng, &mut edges)
+        } else {
+            race::<TestPal>(seed, &mut rng, &mut edges)
+        };
+        frames += f;
+        interrupts += i;
+        heard += h;
+    }
+    assert!(
+        frames > 60 && interrupts > 120 && heard > 10_000 && edges > 1000,
+        "too little: {frames} frames, {interrupts} interrupts, {heard} samples, {edges} tape edges"
+    );
+}
+
+/// How much happened: frames, interrupts and samples that were not silent.
+fn race<B: Board>(
+    seed: u64,
+    rng: &mut impl FnMut(u64) -> u64,
+    edges: &mut u32,
+) -> (u32, u32, usize) {
+    let (mut frames, mut heard) = (0, 0);
+    let rom = random_rom(rng);
+    let make = || {
+        let mut svi = SviCore::<B>::new(rom.clone());
+        // The same program either side of the bank switch.
+        svi.state.ram[..rom.len()].copy_from_slice(&rom);
+        if seed % 3 != 0 {
+            svi.state
+                .cassette
+                .insert(&vec![vec![0xA5; 20]; seed as usize % 3]);
+        }
+        svi
+    };
+    let (mut ahead, mut stepped) = (make(), make());
+    let mut tape = false;
+    for turn in 0..900 {
+        let limit = [1 + rng(8), 1 + rng(300), 1 + rng(9_000)][rng(3) as usize];
+        let target = ahead.state.cpu_tstates + limit;
+        ahead.state.native_frame_ready = false;
+        stepped.state.native_frame_ready = false;
+        while ahead.state.cpu_tstates < target && !ahead.state.native_frame_ready {
+            ahead.run_ahead(target - ahead.state.cpu_tstates);
+        }
+        while stepped.state.cpu_tstates < target && !stepped.state.native_frame_ready {
+            stepped.tick_tstate();
+        }
+        let place = |m: &SviCore<B>| {
+            (
+                m.state.cpu_tstates,
+                m.state.native_frame_ready,
+                m.state.cadence_hc,
+            )
+        };
+        assert_eq!(
+            place(&ahead),
+            place(&stepped),
+            "seed {seed}, turn {turn}: where it stopped"
+        );
+        assert!(
+            postcard::to_allocvec(&ahead).expect("saves")
+                == postcard::to_allocvec(&stepped).expect("saves"),
+            "seed {seed}, turn {turn}: saved state"
+        );
+        assert!(
+            postcard::to_allocvec(&ahead.recording).expect("saves")
+                == postcard::to_allocvec(&stepped.recording).expect("saves"),
+            "seed {seed}, turn {turn}: recording"
+        );
+        *edges += u32::from(stepped.state.cassette.input_high() != tape);
+        tape = stepped.state.cassette.input_high();
+        assert!(
+            ahead.framebuffer() == stepped.framebuffer(),
+            "seed {seed}, turn {turn}: picture"
+        );
+        if stepped.state.native_frame_ready || rng(20) == 0 {
+            frames += u32::from(stepped.state.native_frame_ready);
+            let sound = stepped.take_audio_buffer();
+            assert_eq!(ahead.take_audio_buffer(), sound);
+            heard += sound.iter().filter(|&&sample| sample != 0.0).count();
+        }
+    }
+    let pc = stepped.state.cpu.regs.pc;
+    assert!(pc < 0x2000, "seed {seed} left its program: {pc:04X}");
+    let interrupts = u32::from(u16::from_le_bytes([
+        stepped.mem_read(0xE200),
+        stepped.mem_read(0xE201),
+    ]));
+    (frames, interrupts, heard)
+}
+
+/// Random use of the VDP, PSG, tape, keyboard and memory banks, with delays and
+/// HALTs, under the VDP's interrupt.
+fn random_rom(rng: &mut impl FnMut(u64) -> u64) -> Vec<u8> {
+    fn out(code: &mut Vec<u8>, port: u8, value: u8) {
+        code.extend([0x3E, value, 0xD3, port]); // LD A,value : OUT (port),A
+    }
+    let mut rom = vec![0; 0x8000];
+    rom[..3].copy_from_slice(&[0xC3, 0x00, 0x01]); // JP $0100
+    let mut code = vec![0x31, 0xF0, 0xEF, 0xED, 0x56]; // LD SP,$EFF0 : IM 1
+    out(&mut code, 0x97, 0x92); // PPI: ports A and B in, C out
+    for value in [0xE0, 0x81] {
+        out(&mut code, 0x81, value); // Display and VDP interrupt on
+    }
+    code.push(0xFB); // EI
+    let start = 0x100 + code.len() as u16;
+    while code.len() < 0x1A00 {
+        match rng(16) {
+            0 | 1 => out(&mut code, 0x80, rng(256) as u8), // VRAM
+            2 | 3 => {
+                // A VDP register, with its interrupt mostly on, or an address
+                let register = rng(8) as u8;
+                let value = match register {
+                    1 => [0x60, 0x60, 0x60, 0x40][rng(4) as usize] | rng(4) as u8,
+                    _ => rng(256) as u8,
+                };
+                let command = [0x80 | register, rng(0x80) as u8][rng(2) as usize];
+                out(&mut code, 0x81, value);
+                out(&mut code, 0x81, command);
+            }
+            4 | 5 => {
+                out(&mut code, 0x88, rng(16) as u8); // A PSG register
+                out(&mut code, 0x8C, rng(256) as u8 | 1); // Never the cartridge
+            }
+            6 | 7 => {
+                let ports = [0x84, 0x85, 0x90, 0x98, 0x99, 0x9A];
+                let port = ports[rng(ports.len() as u64) as usize];
+                code.extend([0xDB, port, 0x32, rng(256) as u8, 0xE0]);
+            }
+            8 => {
+                // Make sure of an interrupt, then HALT: DI : IN A,(status)
+                code.extend([0xF3, 0xDB, 0x85]);
+                for value in [0xE0, 0x81] {
+                    out(&mut code, 0x81, value);
+                }
+                code.extend([0xFB, 0x76]); // EI : HALT
+            }
+            9 => code.push([0xF3, 0xFB, 0xFB][rng(3) as usize]), // DI or EI
+            // The keyboard row, tape motor, which is mostly on, and tape output
+            10 | 11 => {
+                let motor = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10][rng(8) as usize];
+                out(&mut code, 0x96, motor | rng(16) as u8 | (rng(2) as u8) << 5);
+            }
+            // LD B,n : DJNZ
+            _ => code.extend([0x06, 1 + rng(255) as u8, 0x10, 0xFE]),
+        }
+    }
+    let [lo, hi] = start.to_le_bytes();
+    code.extend([0xC3, lo, hi]);
+    rom[0x100..0x100 + code.len()].copy_from_slice(&code);
+    rom[0x38..0x3B].copy_from_slice(&[0xC3, 0x00, 0x1D]); // JP $1D00
+    // Count the interrupt, read the VDP's status and return.
+    // PUSH AF : PUSH HL : LD HL,(n) : INC HL : LD (n),HL : IN A,(status)
+    let mut handler = vec![
+        0xF5, 0xE5, 0x2A, 0x00, 0xE2, 0x23, 0x22, 0x00, 0xE2, 0xDB, 0x85,
+    ];
+    handler.extend([0xE1, 0xF1, 0xFB, 0xC9]); // POP HL : POP AF : return
+    rom[0x1D00..0x1D00 + handler.len()].copy_from_slice(&handler);
+    rom
+}

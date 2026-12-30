@@ -93,6 +93,25 @@ impl Cassette {
         }
     }
 
+    /// The same as `tstates` calls to [`Self::tick_tstate`].
+    pub(crate) fn run(&mut self, tstates: u32) {
+        if !self.motor_running || self.span_index >= self.spans.len() {
+            return;
+        }
+        // The tape stops, phase and all, at the sample that ends its last span.
+        let mut phase =
+            u64::from(self.sample_phase) + u64::from(tstates) * u64::from(WAVE_SAMPLE_HZ);
+        while phase >= u64::from(CPU_TSTATE_HZ) {
+            phase -= u64::from(CPU_TSTATE_HZ);
+            self.advance_sample();
+            if self.span_index >= self.spans.len() {
+                phase %= u64::from(WAVE_SAMPLE_HZ);
+                break;
+            }
+        }
+        self.sample_phase = phase as u32;
+    }
+
     fn advance_sample(&mut self) {
         if self.samples_remaining > 1 {
             self.samples_remaining -= 1;
@@ -219,5 +238,29 @@ mod tests {
             tape.tick_tstate();
         }
         assert_eq!((tape.span_index, tape.samples_remaining), before);
+    }
+
+    #[test]
+    fn running_a_tape_matches_ticking_it_past_its_end() {
+        let spans = [3, 1, 21, 1, 2, 40].map(|samples| WaveSpan {
+            high: samples % 2 == 1,
+            samples,
+        });
+        let mut ticked = Cassette {
+            spans: spans.to_vec(),
+            ..Cassette::default()
+        };
+        ticked.rewind();
+        ticked.set_motor(true);
+        let mut ran: Cassette =
+            postcard::from_bytes(&postcard::to_allocvec(&ticked).expect("saves")).expect("loads");
+        for tstates in (0..300).map(|n| n * 7 % 113) {
+            ran.run(tstates);
+            for _ in 0..tstates {
+                ticked.tick_tstate();
+            }
+            assert_eq!(postcard::to_allocvec(&ran), postcard::to_allocvec(&ticked));
+        }
+        assert_eq!(ticked.span_index, ticked.spans.len(), "the tape ended");
     }
 }
