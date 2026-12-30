@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.49.2](https://github.com/emu198x/spectravideo-svi-328/compare/emu198x-machine-spectravideo-svi-328-ntsc-v0.49.1...emu198x-machine-spectravideo-svi-328-ntsc-v0.49.2) - 2026-12-30
+
+### Performance
+
+- run the Spectravideo with 60% less processor time
+
 ## [0.49.1](https://github.com/emu198x/spectravideo-svi-328/compare/emu198x-machine-spectravideo-svi-328-ntsc-v0.49.0...emu198x-machine-spectravideo-svi-328-ntsc-v0.49.1) - 2026-12-30
 
 ### Dependencies
